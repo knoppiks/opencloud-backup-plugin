@@ -404,6 +404,14 @@ merging and rebasing them one by one cost more than the updates.
   major outside actions apart; lock file maintenance monthly. Measured
   with a local `--dry-run=full` against `main` before this PR: 13 branches
   instead of 20.
+- **Amended in #189:** the Go toolchain and the security fixes for Go
+  modules share one group, `Go toolchain and security fixes`, proposed at
+  any time. Before, a security update dropped its group. The toolchain in
+  go.mod, the toolchain everywhere else and `golang.org/x/net` came in
+  three pull requests, and none could pass CI. A custom manager reads
+  go.mod's `toolchain` line, because the gomod manager proposes the lowest
+  fixed release there and not the newest. Measured with a local
+  `--dry-run=full` on the old pins: one branch holds all of them.
 
 ## 11.7 CI hardening
 

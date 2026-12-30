@@ -30,7 +30,8 @@
     "description": "Monthly (first Monday) rather than weekly (#133): the transitive refresh is the noisiest pull request and the least urgent; security fixes come anyway."
   },
   "vulnerabilityAlerts": {
-    "enabled": true,
+    "description": "Security fixes for Go modules share the Go toolchain's pull request (#189): a fix in the standard library often comes with one in golang.org/x, and the vulnerability check fails until both are in. Every other fix keeps its own. No `enabled` here: it would turn go.mod's disabled toolchain line back on.",
+    "groupName": "{{#if (equals datasource 'go')}}Go toolchain and security fixes{{else}}{{{datasource}}}-{{{depNameSanitized}}}-vulnerability{{/if}}",
     "schedule": [
       "at any time"
     ],
@@ -38,6 +39,18 @@
   },
   "osvVulnerabilityAlerts": true,
   "customManagers": [
+    {
+      "customType": "regex",
+      "description": "go.mod's toolchain line, read like the other Go pins (#189). As a gomod dependency it would get the lowest fixed release in a security update, and the images and workflows the newest.",
+      "managerFilePatterns": [
+        "/^go\\.mod$/"
+      ],
+      "matchStrings": [
+        "\\ntoolchain go(?<currentValue>\\d+\\.\\d+\\.\\d+)\\n"
+      ],
+      "depNameTemplate": "go",
+      "datasourceTemplate": "golang-version"
+    },
     {
       "customType": "regex",
       "description": "Annotated versions: `# renovate: datasource=… depName=… [extractVersion=…]` above `NAME: \"1.2.3\"`, `NAME ?= 1.2.3` or `NAME=1.2.3`.",
@@ -117,12 +130,25 @@
       "enabled": false
     },
     {
-      "description": "One Go toolchain everywhere: go.mod's toolchain, the images' build stage, every workflow (TestToolchainIsTheSameEverywhere).",
+      "description": "go.mod's toolchain line is read by a custom manager instead (#189).",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "toolchain"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "One Go toolchain everywhere: go.mod's toolchain, the images' build stage, every workflow (TestToolchainIsTheSameEverywhere). At any time: Go's patch releases usually fix vulnerabilities.",
       "matchDepNames": [
         "go",
         "golang"
       ],
-      "groupName": "Go toolchain"
+      "groupName": "Go toolchain and security fixes",
+      "schedule": [
+        "at any time"
+      ]
     },
     {
       "description": "One Node everywhere: the workflows and the web image's build stage.",
