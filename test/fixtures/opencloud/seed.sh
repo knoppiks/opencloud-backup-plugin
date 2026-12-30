@@ -32,6 +32,28 @@ json_field() {
   grep -o "\"$1\":\"[^\"]*\"" | head -1 | sed "s/\"$1\":\"//; s/\"$//"
 }
 
+# seed_request LABEL OK CURL_ARGS... sends one request as admin and prints its
+# status. up.sh waits for the graph API only; the services behind the others
+# may still start, and the proxy answers 502 for them. So a gateway error is
+# tried again for a while. A final status that does not match OK (a regular
+# expression) stops the script: without its data the tests fail much later,
+# and the failure looks like a backup that lost a file (#187).
+SEED_ATTEMPTS=30
+seed_request() {
+  local label="$1" ok="$2" code attempt
+  shift 2
+  for ((attempt = 1; attempt <= SEED_ATTEMPTS; attempt++)); do
+    code=$(curl -sk -u "${ADMIN}" -o /dev/null -w '%{http_code}' "$@") || true
+    [[ ${code} =~ ^(000|502|503|504)$ ]] || break
+    sleep 1
+  done
+  echo "${label} http=${code}"
+  if ! [[ ${code} =~ ^(${ok})$ ]]; then
+    echo "seed: ${label} failed: OpenCloud answered ${code}" >&2
+    exit 1
+  fi
+}
+
 # --- normal (non-admin) user for admin-detection tests ---------------------
 # Idempotent: creating an existing user returns 409, which we tolerate. The user
 # gets the default "User" app role (appRoleId d7beeea8-…), i.e. isAdmin=false.
@@ -58,8 +80,7 @@ uid=$(printf '%s' "${me}" | grep -o '"id":"[^"]*"' | head -1 | sed 's/"id":"//; 
 drives=$(curl -sk -u "${ADMIN}" "${OC}/graph/v1.0/me/drives")
 space=$(printf '%s' "${drives}" | grep -o '"driveType":"personal","id":"[^"]*"' | sed 's/.*"id":"//; s/"//')
 
-curl -sk -u "${ADMIN}" -T "${LOCAL}" \
-  "${OC}/dav/spaces/${space}/${FILE}" -o /dev/null -w "seed upload http=%{http_code}\n"
+seed_request "seed upload" '201|204' -T "${LOCAL}" "${OC}/dav/spaces/${space}/${FILE}"
 rm -f "${LOCAL}"
 
 # --- nested, non-ASCII path (Phase-4 walk + structure preservation) --------
@@ -67,16 +88,13 @@ rm -f "${LOCAL}"
 # which is fine.
 NESTED_DIR="ordner-фото"
 NESTED_NAME="café.bin"
-curl -sk -u "${ADMIN}" -X MKCOL \
-  "${OC}/dav/spaces/${space}/${NESTED_DIR}" \
-  -o /dev/null -w "seed mkcol http=%{http_code}\n" || true
+seed_request "seed mkcol" '201|405' -X MKCOL "${OC}/dav/spaces/${space}/${NESTED_DIR}"
 
 NESTED_LOCAL="$(mktemp)"
 printf 'phase-4 nested payload\n%s\n' "$(head -c 4096 /dev/urandom | base64)" > "${NESTED_LOCAL}"
 NESTED_SHA=$(sha256sum "${NESTED_LOCAL}" | cut -d' ' -f1)
-curl -sk -u "${ADMIN}" -T "${NESTED_LOCAL}" \
-  "${OC}/dav/spaces/${space}/${NESTED_DIR}/${NESTED_NAME}" \
-  -o /dev/null -w "seed nested upload http=%{http_code}\n"
+seed_request "seed nested upload" '201|204' -T "${NESTED_LOCAL}" \
+  "${OC}/dav/spaces/${space}/${NESTED_DIR}/${NESTED_NAME}"
 rm -f "${NESTED_LOCAL}"
 
 # --- shared project space with one grant of every kind ---------------------
