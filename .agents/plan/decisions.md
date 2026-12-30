@@ -2121,6 +2121,28 @@ None reopens a locked decision.
 - A remote Kustomize base at a release tag names `unreleased` like `main`;
   the README tells such users to set the images by digest in their overlay.
 
+### Amendments from moving to OpenCloud 9.x (#194)
+
+None reopens a locked decision. This applies #25 (as amended by "Moving to
+OpenCloud 8.x") to the releases since October 2026.
+
+- **Supported range: 8.0.0 to 9.3.0, plus every 9.1.x patch release.** 7.x
+  left when 9.0.0 shipped. On it the service warns and continues to run.
+- **The `production` leg is back.** OpenCloud's Production line is 9.1.x (its
+  lifecycle page and the `opencloudeu/opencloud` image). It is above the
+  7.3.0 floor, so `provision-state-space` works on it. The line came from
+  9.1.0, not from 8.2.0 as expected in October; no 8.2.0 was released.
+- **Measured on 8.0.0, 9.1.2 and 9.3.0 (local, 2026-12-30):** the OpenCloud
+  integration suite and the browser E2E pass with no change to the plugin.
+  The nightly canary passed on every run since 2026-10-07, so 9.0.0 to 9.2.0
+  ran while each was `latest`.
+- **What did not change up to 9.3.0:** the admin app-role id, and the
+  `go-cs3apis` version OpenCloud uses. 9.3.0 is on reva v3 (9.1.x on v2).
+- **The web bundle is still built with SDK 8.1.0** and passes on a 9.3.0
+  host. The SDK update is a separate change.
+- **Default CSP:** 9.1 adds `blob:` to `media-src`. Neither 8.x nor 9.x allows
+  `'wasm-unsafe-eval'`, so the documented edit stays.
+
 ---
 
 ## Trust & key model

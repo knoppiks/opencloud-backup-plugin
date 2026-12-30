@@ -96,7 +96,7 @@ OpenCloud Space  ──(CS3 read)──▶  backup worker  ──(encrypt + dedu
 
 ## Deployment preconditions
 
-**Supported OpenCloud versions: 7.3.0 to 8.1.0.**
+**Supported OpenCloud versions: 8.0.0 to 9.3.0, plus every 9.1.x patch release.**
 The range covers OpenCloud's newest two majors, whether a release came out as
 Rolling or Production. CI runs the full OpenCloud suite and the browser tests
 against its oldest release, the newest minor of each major, and the newest
@@ -108,18 +108,16 @@ The service talks to OpenCloud over CS3, which OpenCloud does not treat as a
 public interface, so test a new OpenCloud release against the fixture before
 upgrading a deployment that runs backups.
 
-**Upgrading OpenCloud to 8.x** needs a search reindex on the OpenCloud side
-(see OpenCloud's 8.0.0 release notes). That is unrelated to this service:
-backups and restores do not use search. Configure `CS3_DATA_SERVER_URL` before
-crossing 7.5 (step 1 below); it is harmless on older releases. If you keep
-a CSP override file, rebase it on 8.x's default when you upgrade (see the CSP
-section below): a file copied from 7.x takes away the `blob:` styles 8.1 adds.
+**If you run OpenCloud 7.x**, upgrade OpenCloud. Backups continue on 7.3 to
+7.5, but no test runs there any more. Before you upgrade from a release older
+than 7.5, set `CS3_DATA_SERVER_URL` (step 1 below). OpenCloud 8.0 needs a new
+search index and 9.0 has upgrade steps of its own: read OpenCloud's upgrade
+guides. Backups and restores do not use search. If you keep a CSP override
+file, start again from the new version's default (see the CSP section below).
 
-**OpenCloud's Production line 7.2.x is not supported.** On it, the service
-account cannot create the Space the service keeps its state in (OpenCloud
-fixed that in 7.3.0 and did not backport it), so setup stops at
-`backupd provision-state-space`. Run a Rolling release from 7.3.0 on, or
-wait for the next Production line.
+**OpenCloud's Production line 7.2.x does not work.** On it, the service
+account cannot create the Space the service keeps its state in, so setup stops
+at `backupd provision-state-space`. Use the Production line 9.1.x.
 
 The image is published as `ghcr.io/knoppiks/opencloud-backupd` for every
 release tag, or built from the `Dockerfile` in this repository (`make image`). It
@@ -281,8 +279,8 @@ directives:
 ```
 
 OpenCloud uses that file **instead of** its default, so start from your current
-version's policy and add the one line. The defaults differ: 8.1 adds `blob:` to
-`style-src`, which a file copied from 7.x would take away again.
+version's policy and add the one line. The defaults differ: 9.1 adds `blob:` to
+`media-src`, which a file copied from 8.x would take away again.
 `'wasm-unsafe-eval'` allows WebAssembly
 compilation only. It is not `'unsafe-eval'`: `eval()` and `new Function()` stay
 blocked.
@@ -308,16 +306,15 @@ secrets shown only as set or unset.
 1. **OpenCloud: expose the gateway and the data server.**
    - Set `OC_GATEWAY_GRPC_ADDR=0.0.0.0:9142` and add port 9142 to a Service.
      Point `CS3_GATEWAY_ADDR` at it.
-   - From OpenCloud 7.5 on, also set `STORAGE_USERS_HTTP_ADDR=0.0.0.0:9158` and
-     add port 9158 to the Service. Point `CS3_DATA_SERVER_URL` at it, scheme and
-     host only (for example `http://opencloud.files.svc.cluster.local:9158`).
-     7.5 hands CS3 clients the storage provider's own address, by default
+   - Also set `STORAGE_USERS_HTTP_ADDR=0.0.0.0:9158` and add port 9158 to the
+     Service. Point `CS3_DATA_SERVER_URL` at it, scheme and host only (for
+     example `http://opencloud.files.svc.cluster.local:9158`).
+     OpenCloud hands CS3 clients the storage provider's own address, by default
      `http://localhost:9158/data`, instead of the public data gateway. The
      service keeps that path and replaces the scheme and host. OpenCloud's own
-     routing is unchanged. Setting it before 7.5 does no harm: older releases
-     hand out the public data gateway with a transfer token, and the service
-     uses such URLs as they are. So a deployment on 7.3 or 7.4 can configure
-     it now and upgrade across 7.5 without touching the service.
+     routing is unchanged. Releases before 7.5 hand out the public data gateway
+     with a transfer token, and the service uses such URLs as they are. So a
+     deployment on 7.3 or 7.4 can set it before the upgrade.
    - Both are plaintext and check the service account's token on every
      request. Keep them on the cluster network.
 2. **OpenCloud: the CSP override** (above).

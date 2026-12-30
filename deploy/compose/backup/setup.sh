@@ -20,8 +20,8 @@ set -euo pipefail
 
 # The OpenCloud releases this version of Backup Vault was tested with. A test
 # holds them to the project's pin file.
-OPENCLOUD_OLDEST=7.3.0
-OPENCLOUD_NEWEST=8.1.0
+OPENCLOUD_OLDEST=8.0.0
+OPENCLOUD_NEWEST=9.3.0
 
 ENV_FILE=${ENV_FILE:-.env}
 CSP_FILE=${CSP_FILE:-config/opencloud/csp.yaml}
