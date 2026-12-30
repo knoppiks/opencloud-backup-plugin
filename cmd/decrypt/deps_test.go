@@ -90,6 +90,7 @@ var thirdPartyModules = []string{
 	"github.com/zeebo/blake3",
 	"go.opentelemetry.io/auto/sdk",
 	"go.opentelemetry.io/otel",
+	"go.opentelemetry.io/otel/log", // otel's logs API, imported by its core: no exporter, no network
 	"go.opentelemetry.io/otel/metric",
 	"go.opentelemetry.io/otel/trace",
 	"go.uber.org/multierr",
