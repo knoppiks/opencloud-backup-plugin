@@ -851,7 +851,8 @@ Playwright's.
 ## Dependencies and known vulnerabilities
 
 Renovate proposes dependency updates as pull requests (`renovate.json`):
-weekly and grouped, security fixes at once. Nothing is merged automatically.
+weekly and grouped, security fixes at once. A new Go toolchain and the security
+fixes for Go modules come in one pull request. Nothing is merged automatically.
 An update of the OpenCloud versions under test never will be, because every
 OpenCloud release may change the CS3 interface the plugin relies on. GitHub
 Actions are pinned to commits.
