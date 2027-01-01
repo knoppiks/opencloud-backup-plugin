@@ -133,7 +133,7 @@ the range.
 
 | Leg | Pins | Why |
 |---|---|---|
-| `oldest` | the first release of the previous major (floor: 7.3.0) | breaking changes land in minors too; the oldest version claimed is always run |
+| `oldest` | the first release of the previous major (never below 7.3.0) | breaking changes land in minors too; the oldest version claimed is always run |
 | `previous-major` | the newest minor of the previous major | what most households a major behind run |
 | `newest` | the newest release | where the owner runs and breakage arrives first |
 | `production` | the newest patch of the current Production line | its patches come from a side branch and can differ from `main` |
@@ -155,7 +155,7 @@ and the legs bracket them.
    no longer current; it stays supported only as far as the two-majors range
    covers it.
 4. *A floor:* a release the plugin cannot work on is excluded with a reason,
-   and the range starts above it. Today's floor is 7.3.0: on 7.2.x a service
+   and the range starts above it. The floor is 7.3.0: on 7.2.x a service
    account cannot create the state Space (decisions.md, "Moving to OpenCloud
    8.x").
 
@@ -172,33 +172,30 @@ on the day a new line shipped every release before it — including the one
 households had run the day before — left at once. A version range with a
 two-majors horizon moves one step at a time.
 
-### The window today (2026-10-08)
+### The window today (2026-12-30)
 
-**7.3.0 to 8.1.0.** Measurements per version: phase-9 doc, 9.3 outcome;
-what changed: decisions.md, "Moving to OpenCloud 8.x".
+**8.0.0 to 9.3.0, plus every 9.1.x patch release** (#194). What changed:
+decisions.md, "Moving to OpenCloud 9.x".
 
 | Versions | Status |
 |---|---|
-| 7.2.x and older | **excluded** (owner decision): below the 7.3.0 floor |
-| 7.3.0 | **CI leg `oldest`** |
-| 7.4.0 | in the window, bracketed, never run |
-| 7.5.0 | **CI leg `previous-major`** (newest 7.x) |
-| 8.0.0, 8.0.1 | in the window, bracketed, never run |
-| 8.1.0 | **CI leg `newest`**; the canary (`latest`) resolved to the same digest on 2026-10-07 |
-
-No `production` leg: the current Production line (7.2.x) is below the
-floor. It returns with the next Production line, announced for
-**2026-10-26**.
+| 7.x and older | left the window when 9.0.0 shipped (rule 2) |
+| 8.0.0 | **CI leg `oldest`** |
+| 8.0.1 | in the window, bracketed, never run |
+| 8.1.0 | **CI leg `previous-major`** (newest 8.x) |
+| 9.0.0, 9.1.0, 9.2.0 | in the window, bracketed; the nightly canary passed on each while it was `latest` |
+| 9.1.x | the current Production line; **CI leg `production`** pins 9.1.2 |
+| 9.3.0 | **CI leg `newest`**; `latest` has the same digest on 2026-12-30 |
 
 ### Worked example (dates after today are assumptions)
 
 | Date | Event | Window | Legs |
 |---|---|---|---|
-| 2026-10-08 | today | 7.3.0 – 8.1.0 | oldest 7.3.0, previous-major 7.5.0, newest 8.1.0 |
-| 2026-10-26 | Production 8.2.x cut from 8.2.0 | 7.3.0 – 8.2.0, plus 8.2.x | oldest 7.3.0, previous-major 7.5.0, newest 8.2.0, production 8.2.x |
-| ~2026-12 | 9.0.0 ships | 8.0.0 – 9.0.0, plus 8.2.x | oldest 8.0.0, previous-major 8.3.0, newest 9.0.0, production 8.2.x |
-| ~2027-02 | 10.0.0 ships | 9.0.0 – 10.0.0, plus 8.2.x (still the current Production line) | oldest 9.0.0, previous-major 9.x, newest 10.0.0, production 8.2.x |
-| ~2027-04 | Production 10.1.x cut | 9.0.0 – 10.1.0, plus 10.1.x; 8.2.x leaves | oldest 9.0.0, previous-major 9.x, newest 10.1.0, production 10.1.x |
+| 2026-10-08 | the rule is decided | 7.3.0 – 8.1.0 | oldest 7.3.0, previous-major 7.5.0, newest 8.1.0 |
+| 2026-10-27 | 9.0.0 ships | 8.0.0 – 9.0.0 | oldest 8.0.0, previous-major 8.1.0, newest 9.0.0 |
+| 2026-11-17 | Production 9.1.x (cut from 9.1.0; first patch 9.1.1) | 8.0.0 – 9.2.0, plus 9.1.x | the same, newest 9.2.0, production 9.1.1 |
+| 2026-12-30 | today (the legs moved in one step, #194) | 8.0.0 – 9.3.0, plus 9.1.x | oldest 8.0.0, previous-major 8.1.0, newest 9.3.0, production 9.1.2 |
+| ~2027-02 | 10.0.0 ships | 9.0.0 – 10.0.0, plus 9.1.x | oldest 9.0.0, previous-major 9.x, newest 10.0.0, production 9.1.x |
 
 ### What "supported" means, concretely
 
@@ -228,7 +225,7 @@ So that an upgrade can be checked against a list instead of a memory:
 | Storage-users data server (`/data`, 7.5+) | file transfer | **no** |
 | Graph `/me`, `/me?$expand=appRoleAssignments,memberOf`, `/users` | identity, admin role, groups, user picker | yes (libre-graph) |
 | OIDC issuer + JWKS | token validation | yes |
-| Admin app-role id `71881883-…` | admin detection | de facto, unchanged 7.3–7.5 |
+| Admin app-role id `71881883-…` | admin detection | de facto, unchanged 7.3–9.3 |
 | Space grants in `Opaque` map | membership, roles, expiry | **no** |
 | Web extension SDK, `web-pkg` composables, design-system `oc-*` globals | the UI | yes, semver'd per major |
 | CSP file (`PROXY_CSP_CONFIG_FILE_LOCATION`) | `'wasm-unsafe-eval'` | yes (config) |
