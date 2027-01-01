@@ -26,7 +26,7 @@
 # on every platform, so it is built once, on the builder's own. The build
 # checks the bundle's third-party licenses and writes THIRD_PARTY_NOTICES
 # into it (web/build/third-party-licenses.ts).
-FROM --platform=$BUILDPLATFORM node:24.22.0-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS bundle
+FROM --platform=$BUILDPLATFORM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS bundle
 # The build stamp, as in the service image. The bundle reports VERSION as
 # its own (vite.config.ts) and compares it with the service's.
 ARG VERSION=""
