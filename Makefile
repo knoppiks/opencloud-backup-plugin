@@ -382,9 +382,9 @@ license-probe: ## Prove the license check still refuses unlicensed and disallowe
 # every other tool: govulncheck in tools/, the others as images by digest;
 # Renovate bumps them (the `# renovate:` lines).
 # renovate: datasource=docker
-OSV_SCANNER_IMAGE ?= ghcr.io/google/osv-scanner:v2.7.0@sha256:4f3b7e2c64b9d38a5febc5a7e4a3dfef1d1362f726dea7a2ef4762b46469fcd0
+OSV_SCANNER_IMAGE ?= ghcr.io/google/osv-scanner:v2.8.1@sha256:d643fe87a1690564aad3675d994a2b602b03ac8284f54ee832b2222d0c0c2612
 # renovate: datasource=docker
-TRIVY_IMAGE ?= aquasec/trivy:0.76.0@sha256:2416d1f74045b57274df1a340eee6b510cacd73c66a6ccb8da092b117eb7d222
+TRIVY_IMAGE ?= aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
 # The shipped programs, on every platform anything ships for, in source mode:
 # a vulnerability fails only when the code can reach it. The standard
@@ -424,7 +424,7 @@ image-scan-probe: ## Prove the image scan still refuses a fixable critical vulne
 # A renovate.json Renovate cannot read stops every update; the hosted app
 # then opens an issue, and nothing else notices.
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION ?= 44.171.7
+RENOVATE_VERSION ?= 44.264.1
 
 .PHONY: renovate-config
 renovate-config: ## Validate renovate.json with the pinned Renovate.
@@ -470,9 +470,9 @@ k8s-validate: $(TOOLS)/kubeconform $(TOOLS)/kustomize ## Render the Kustomize ba
 # Calico, which enforces it, and the web-extension Component with the web
 # image built from this tree (make web-image). Needs Docker and the network.
 # renovate: datasource=docker
-KIND_PROBE_IMAGE ?= busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+KIND_PROBE_IMAGE ?= busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
 # renovate: datasource=github-releases depName=projectcalico/calico
-CALICO_VERSION ?= v3.33.0
+CALICO_VERSION ?= v3.33.1
 
 .PHONY: k8s-kind-test
 k8s-kind-test: $(TOOLS)/kind $(TOOLS)/kustomize ## Test the NetworkPolicy and the web-extension Component on kind (after web-image).
@@ -506,11 +506,11 @@ secret-scan: $(TOOLS)/gitleaks ## Scan HEAD's history and the working tree for s
 # by digest. zizmor's online audits (impostor commits, known-vulnerable
 # actions) need GH_TOKEN; without it they are skipped, as locally they may be.
 # renovate: datasource=docker
-ZIZMOR_IMAGE ?= ghcr.io/zizmorcore/zizmor:1.31.1@sha256:42d409dbb851d4c5d35a058cf042b828bea1e3f2884378c526eb0974780e18d9
+ZIZMOR_IMAGE ?= ghcr.io/zizmorcore/zizmor:1.34.0@sha256:7f345fd799c6c70a228d2e32e36cd5cf679fd622bc4431bc9cd8a8c02cda27c3
 # renovate: datasource=docker
-SHELLCHECK_IMAGE ?= koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d
+SHELLCHECK_IMAGE ?= koalaman/shellcheck:v0.12.0@sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149
 # renovate: datasource=docker
-HADOLINT_IMAGE ?= hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+HADOLINT_IMAGE ?= hadolint/hadolint:v2.20.0@sha256:7e7f666cce0dbb21a0e4b0fea3de46ad2bb721202c45ec6653412292fce94d42
 SHELL_SCRIPTS = git ls-files -z --cached --others --exclude-standard -- '*.sh'
 DOCKERFILES := Dockerfile $(WEB_DIR)/Dockerfile
 
