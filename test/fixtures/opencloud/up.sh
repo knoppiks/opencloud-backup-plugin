@@ -191,17 +191,36 @@ if ! grep -q "wasm-unsafe-eval" "${csp}"; then
   mv "${csp}.new" "${csp}"
 fi
 
-# The add-on's installer writes the extension as OpenCloud's user, and so
-# must install-webapp.sh. A runner's uid is not 1000; a root helper hands
-# the directory over, for any host uid.
-docker run --rm -v "${STACK_DIR}/config/opencloud/apps:/apps" "${HELPER_IMAGE}" \
-  chown -R "${OC_UID_GID}" /apps
+# The extension is written as OpenCloud's user. A runner's uid is not 1000; a
+# root helper hands the directory over, for any host uid.
+own_apps_dir() {
+  docker run --rm -v "${STACK_DIR}/config/opencloud/apps:/apps" "${HELPER_IMAGE}" \
+    chown -R "${OC_UID_GID}" /apps
+}
+
+# setup_addon runs backup/setup.sh as an operator does. The apps directory is
+# not prepared for it: where it is not writable (#198), setup.sh must say so,
+# and only then it is handed over.
+setup_addon() {
+  local out
+  if out=$(cd "${STACK_DIR}" && backup/setup.sh 2>&1); then
+    printf '%s\n' "${out}"
+    return
+  fi
+  printf '%s\n' "${out}"
+  grep -q "^  chown ${OC_UID_GID} " <<<"${out}" || die "backup/setup.sh failed; see above"
+  echo "handing the apps directory to OpenCloud's user, as setup.sh asks..."
+  own_apps_dir
+  (cd "${STACK_DIR}" && backup/setup.sh)
+}
 
 # --- start ------------------------------------------------------------------
 
 if [ "${MODE}" = container ]; then
   echo "setting up the add-on (backup/setup.sh)..."
-  (cd "${STACK_DIR}" && backup/setup.sh)
+  setup_addon
+else
+  own_apps_dir # for install-webapp.sh
 fi
 echo "starting the stack (${MODE} backupd)..."
 fixture_compose up -d --quiet-pull

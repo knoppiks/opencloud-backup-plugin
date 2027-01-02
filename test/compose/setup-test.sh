@@ -25,6 +25,8 @@ space_id="storage-$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')\$space!node"
 
 # The fake docker: records every call, answers what setup.sh asks.
 # FAKE_PROVISION_FAILURES: how many provision calls fail as "not up yet".
+# FAKE_NO_CONTAINER: backupd's container does not start, so it logs nothing.
+# FAKE_INSTALL_ERROR: what the web extension's installer fails with.
 # FAKE_CREATED_UNUSABLE: provisioning reports a created but unusable Space.
 # FAKE_CONFIG_ERROR: what `compose config` refuses with.
 mkdir "$work/bin"
@@ -45,10 +47,19 @@ exec)
 	*service_account_secret*) echo "    service_account_secret: \"$FAKE_SA_SECRET\"" ;;
 	esac ;;
 run)
+	case "$*" in
+	*backup-vault-web*)
+		if [ -n "${FAKE_INSTALL_ERROR:-}" ]; then echo "$FAKE_INSTALL_ERROR" >&2; exit 1; fi
+		exit 0 ;;
+	esac
 	n=$(cat "$FAKE_STATE/provisions" 2>/dev/null || echo 0)
 	echo $((n + 1)) >"$FAKE_STATE/provisions"
 	if [ -n "${FAKE_CREATED_UNUSABLE:-}" ]; then
 		echo '{"level":"ERROR","err":"the Space was created (id x) but is not usable as service state"}' >&2
+		exit 1
+	fi
+	if [ -n "${FAKE_NO_CONTAINER:-}" ]; then
+		echo "Error response from daemon: no such image" >&2
 		exit 1
 	fi
 	if [ "$n" -lt "${FAKE_PROVISION_FAILURES:-0}" ]; then
@@ -188,11 +199,24 @@ d=$(stack slow "$traefik_stack")
 setup "$d" FAKE_PROVISION_FAILURES=2
 expect_status "$d" 0 "OpenCloud not ready at first"
 [ "$(value "$d" BACKUP_STATE_SPACE_ID)" = "'$space_id'" ] || fail "slow OpenCloud: no state Space id"
+[ "$(grep -c 'code = Unavailable' "$d/out")" = 1 ] || fail "slow OpenCloud: the reason is not shown exactly once: $(cat "$d/out")"
 
 d=$(stack down "$traefik_stack")
 setup "$d" FAKE_PROVISION_FAILURES=9
 expect_status "$d" 1 "OpenCloud never ready"
 [ -z "$(value "$d" BACKUP_STATE_SPACE_ID)" ] || fail "OpenCloud never ready: an id was written"
+
+# The keys exist now, but nobody was told to keep them: the next run does.
+setup "$d"
+expect_status "$d" 0 "run after a failed one"
+grep -q 'Keep a copy' "$d/out" || fail "run after a failed one: no advice to keep the keys"
+
+# Waiting does not help when backupd's container cannot start.
+d=$(stack no-container "$traefik_stack")
+setup "$d" FAKE_NO_CONTAINER=1
+expect_status "$d" 1 "backupd's container does not start"
+[ "$(cat "$d/state/provisions")" = 1 ] || fail "no container: tried $(cat "$d/state/provisions") times, want once"
+grep -q 'no such image' "$d/out" || fail "no container: Docker's error is not shown"
 
 # A Space that was created but is unusable is not created again.
 d=$(stack unusable "$traefik_stack")
@@ -223,6 +247,35 @@ d=$(stack unreadable "$traefik_stack")
 setup "$d" FAKE_CONFIG_ERROR='required variable BACKUP_VERSION is missing a value'
 expect_status "$d" 1 "compose cannot read the configuration"
 grep -q BACKUP_VERSION "$d/out" || fail "unreadable configuration: compose's error not shown"
+
+# --- the web extension cannot be installed ----------------------------------
+
+denied='install-bundle: create /extensions/backup-vault: mkdir /extensions/backup-vault: permission denied'
+
+# not_installed NAME WANT [VAR=value...]: setup.sh prints WANT, and neither
+# writes .env nor starts OpenCloud.
+not_installed() {
+	local name=$1 want=$2
+	shift 2
+	cp "$d/.env" "$work/before"
+	setup "$d" "$@"
+	expect_status "$d" 1 "$name"
+	grep -qF -- "$want" "$d/out" || fail "$name: output lacks \"$want\": $(cat "$d/out")"
+	cmp -s "$d/.env" "$work/before" || fail "$name: .env changed"
+	[ ! -f "$d/state/running" ] || fail "$name: OpenCloud was started"
+}
+
+d=$(stack root-owned "$traefik_stack")
+not_installed root-owned "  chown 1000:1000 './config/opencloud/apps'" FAKE_INSTALL_ERROR="$denied"
+
+d=$(stack own-apps-dir "$traefik_stack")
+mkdir -p "$d/my apps/backup-vault"
+printf '%s\n' "OC_APPS_DIR='./my apps'" 'OC_CONTAINER_UID_GID="1234:1234"' >>"$d/.env"
+not_installed own-apps-dir "  chown -R 1234:1234 './my apps/backup-vault' && chown 1234:1234 './my apps'" FAKE_INSTALL_ERROR="$denied"
+
+d=$(stack no-web-image "$traefik_stack")
+not_installed no-web-image 'manifest unknown' FAKE_INSTALL_ERROR='manifest unknown'
+grep -q chown "$d/out" && fail "no-web-image: advises chown for another error"
 
 # --- what is reported -------------------------------------------------------
 

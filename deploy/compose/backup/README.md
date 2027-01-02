@@ -86,6 +86,13 @@ From your opencloud-compose directory:
    - creates the Space the service keeps its schedules, history and wrapped
      keys in, unless `BACKUP_STATE_SPACE_ID` is already set.
 
+   Before that, it installs the web extension into OpenCloud's apps
+   directory (`OC_APPS_DIR`, by default `config/opencloud/apps`). OpenCloud's
+   user (`OC_CONTAINER_UID_GID`, by default `1000:1000`) must be able to
+   write there. If root owns the directory, for example because root cloned
+   opencloud-compose, `setup.sh` changes nothing and prints the `chown`
+   command to run.
+
    It checks steps 2 and 4 and OpenCloud's version, prints what is left to
    do, and never prints a key. Running it again changes nothing.
 
@@ -100,6 +107,13 @@ From your opencloud-compose directory:
    one Space, run "Back up now", and restore from it before relying on it.
 
 ### Without setup.sh
+
+Make OpenCloud's apps directory writable for OpenCloud's user. If it is not,
+the web extension cannot be installed and OpenCloud does not start:
+
+```sh
+sudo chown 1000:1000 config/opencloud/apps
+```
 
 Write into `.env`, single-quoted:
 
