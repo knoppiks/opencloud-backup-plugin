@@ -216,9 +216,12 @@ and `deploy/kustomize/README.md` that the docs site later absorbs.
 
 ## Exit criteria
 
-- [ ] A fresh opencloud-compose checkout + the add-on + `setup.sh` gives a
-      working Backup Vault (setup, backup, restore) — walked once by hand on
-      a clean machine and automated in CI on every matrix leg.
+- [x] A fresh opencloud-compose checkout + the add-on + `setup.sh` gives a
+      working Backup Vault (setup, backup, restore) — walked once on a clean
+      machine and automated in CI on every matrix leg. The walk (2027-01-02)
+      ran in a Debian 13 container as root, with a scripted browser, local
+      certificates, OpenCloud 9.3.0 and locally built images. It found #198.
+      Not walked: Let's Encrypt, an external proxy, published images.
 - [x] The CSP edit documented for compose and checked by `setup.sh` (#156, #157).
 - [x] Kustomize base + example overlay render and validate; NetworkPolicy
       tested on a kind cluster with a CNI that enforces it (or recorded as

@@ -13,8 +13,8 @@
 #   - BACKUP_STATE_SPACE_ID, by creating the state Space, unless one is
 #     already configured.
 #
-# It checks COMPOSE_FILE and OpenCloud's browser policy, and says what is
-# left to do. It never prints a key or a secret. Running it again changes
+# It checks COMPOSE_FILE and OpenCloud's browser policy, installs the web
+# extension to find out that it can, and says what is left to do. It never prints a key or a secret. Running it again changes
 # nothing that is already set.
 set -euo pipefail
 
@@ -31,7 +31,6 @@ PROVISION_PAUSE=${PROVISION_PAUSE:-5}
 
 problems=0
 todo=()
-keys_generated=0
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -196,6 +195,30 @@ check_opencloud_version() {
 	fi
 }
 
+# install_extension runs the web extension's installer once, before anything
+# is changed: when it fails, Compose does not start OpenCloud either. Running
+# it is the check, because file modes do not tell what a container may write
+# (rootless Docker, Docker Desktop, ACLs).
+install_extension() {
+	local out dir owner fix
+	if out=$(compose_before_secrets run --rm -T --quiet-pull backup-vault-web 2>&1); then
+		say "ok: the web extension is installed in OpenCloud's apps directory"
+		return
+	fi
+	printf '%s\n' "$out" >&2
+	if [[ $out == *"install-bundle: "*"permission denied"* ]]; then
+		dir=${OC_APPS_DIR:-$(env_get OC_APPS_DIR)}
+		dir=${dir:-./config/opencloud/apps}
+		owner=${OC_CONTAINER_UID_GID:-$(env_get OC_CONTAINER_UID_GID)}
+		owner=${owner:-1000:1000}
+		fix="chown $owner '$dir'"
+		[ ! -e "$dir/backup-vault" ] || fix="chown -R $owner '$dir/backup-vault' && $fix"
+		die "OpenCloud's user ($owner) cannot write to its apps directory, and OpenCloud would not start. As root, run the command below, then run this again; nothing was changed
+  $fix"
+	fi
+	die "could not install the web extension; see above. Nothing was changed"
+}
+
 # --- secrets ----------------------------------------------------------------
 
 generate_key() {
@@ -214,10 +237,11 @@ ensure_keys() {
 		else
 			env_set $name "$(generate_key)"
 			say "generated $name"
-			keys_generated=1
 		fi
 	done
-	if [ $keys_generated = 1 ]; then
+	# The state Space comes last: without it, no earlier run got as far as
+	# giving this advice.
+	if [ -z "$(env_get BACKUP_STATE_SPACE_ID)" ]; then
 		todo+=("Keep a copy of BACKUP_SRW_KEY and BACKUP_TW_KEY from $ENV_FILE somewhere other than this server.")
 	fi
 	if [ "$(env_get BACKUP_SRW_KEY)" = "$(env_get BACKUP_TW_KEY)" ]; then
@@ -275,6 +299,15 @@ ensure_service_account() {
 	fi
 }
 
+# provision_error FILE prints the last error in backupd's log, or its last
+# line when there is none.
+provision_error() {
+	local line
+	line=$(grep '"level":"ERROR"' "$1" | tail -n 1) || true
+	[ -n "$line" ] || line=$(tail -n 1 "$1")
+	printf '%s' "$line"
+}
+
 # ensure_state_space creates the state Space unless one is configured.
 # Creating a second one would leave the first holding every wrapped Data Key
 # with nothing pointing at it.
@@ -283,7 +316,7 @@ ensure_state_space() {
 		say "ok: BACKUP_STATE_SPACE_ID is set; no new state Space is created"
 		return
 	fi
-	local out="" err attempt
+	local out="" err attempt reason last=""
 	err=$(mktemp)
 	for attempt in $(seq "$PROVISION_ATTEMPTS"); do
 		if out=$(docker compose run --rm -T backupd provision-state-space 2>"$err"); then
@@ -296,12 +329,24 @@ ensure_state_space() {
 			rm -f "$err"
 			die "the state Space was created but is not usable; see above"
 		fi
+		# No log line from backupd: its container did not start, and OpenCloud
+		# is not the reason.
+		if ! grep -q '"level":' "$err"; then
+			cat "$err" >&2
+			rm -f "$err"
+			die "could not run the backup service; see above"
+		fi
 		if [ "$attempt" = "$PROVISION_ATTEMPTS" ]; then
 			tail -n 5 "$err" >&2
 			rm -f "$err"
 			die "could not create the state Space; see above"
 		fi
-		say "OpenCloud is not ready yet; trying again in ${PROVISION_PAUSE}s"
+		reason=$(provision_error "$err")
+		if [ "$reason" != "$last" ]; then
+			say "could not create the state Space yet: $reason"
+			last=$reason
+		fi
+		say "OpenCloud may still be starting; trying again in ${PROVISION_PAUSE}s"
 		sleep "$PROVISION_PAUSE"
 	done
 	rm -f "$err"
@@ -326,6 +371,7 @@ main() {
 	fi
 	check_opencloud_version
 	check_csp
+	install_extension
 	ensure_keys
 	ensure_service_account
 	ensure_state_space
